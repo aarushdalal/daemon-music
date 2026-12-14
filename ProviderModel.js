@@ -1,57 +1,115 @@
-// Pure helpers shared by the panel and Node tests. Never infer a browser's provider.
+// Pure helpers shared by the panel, bar widget, and Node tests.
+var PROVIDERS = ["spotify", "sonora"];
+var EXACT_BUS = {
+  spotify: "org.mpris.MediaPlayer2.spotify",
+  sonora: "org.mpris.MediaPlayer2.sonora"
+};
+
 function findPlayer(players, key) {
-  if (!key) return null;
+  if (!key || !Array.isArray(players)) return null;
   for (var i = 0; i < players.length; i++)
     if (players[i] && String(players[i].dbusName || "") === key) return players[i];
   return null;
 }
+
 function compatiblePlayer(provider, player) {
   if (!player) return false;
-  if (provider === "spotify") return String(player.dbusName || "") === "org.mpris.MediaPlayer2.spotify";
-  if (provider !== "apple" && provider !== "youtube") return false;
-  var metadata = player.metadata || {};
-  var mediaUrl = String(player.trackUrl || metadata["xesam:url"] || "").trim();
-  // Missing URL is an explicit user binding, never evidence of authenticated support.
-  if (!mediaUrl) return true;
-  var match = mediaUrl.match(/^https?:\/\/([^\/:?#]+)(?:[\/:?#]|$)/i);
-  if (!match) return false;
-  var host = match[1].toLowerCase();
-  if (provider === "apple") return host === "music.apple.com" || host === "beta.music.apple.com";
-  return host === "music.youtube.com" || host === "www.youtube.com" || host === "youtube.com" || host === "youtu.be";
+  var expected = EXACT_BUS[provider];
+  if (!expected) return false;
+  return String(player.dbusName || "") === expected;
 }
+
+function providerForBus(dbusName) {
+  var name = String(dbusName || "");
+  if (name === EXACT_BUS.spotify) return "spotify";
+  if (name === EXACT_BUS.sonora) return "sonora";
+  return "";
+}
+
 function boundPlayer(players, key, provider) {
   var candidate = findPlayer(players, key);
   return compatiblePlayer(provider, candidate) ? candidate : null;
 }
+
+function autoBoundPlayer(players, bindings, provider) {
+  var bound = boundPlayer(players, bindings && bindings[provider], provider);
+  if (bound) return bound;
+  var expected = EXACT_BUS[provider];
+  return expected ? findPlayer(players, expected) : null;
+}
+
 function validBindings(input) {
   var output = {};
-  ["spotify", "apple", "youtube"].forEach(function(provider) {
+  PROVIDERS.forEach(function(provider) {
     var value = input && input[provider];
-    if (typeof value === "string" && /^org\.mpris\.MediaPlayer2\.[A-Za-z0-9_.-]+$/.test(value) && (provider !== "spotify" || value === "org.mpris.MediaPlayer2.spotify"))
+    if (typeof value === "string" && value === EXACT_BUS[provider])
       output[provider] = value;
   });
   return output;
 }
+
+function validProvider(value) {
+  return PROVIDERS.indexOf(value) !== -1 ? value : "spotify";
+}
+
 function filtered(items, query) {
   var needle = String(query || "").trim().toLowerCase();
   if (!Array.isArray(items)) return [];
   return items.filter(function(item) {
-    return item && (!needle || [item.name || item.title || "", item.artist || "", item.album || ""].join(" ").toLowerCase().indexOf(needle) !== -1);
+    if (!item) return false;
+    if (!needle) return true;
+    var artists = Array.isArray(item.artists) ? item.artists.join(" ") : (item.artist || item.by || "");
+    var haystack = [item.name || item.title || "", artists, item.album || "", item.kind || ""].join(" ").toLowerCase();
+    return haystack.indexOf(needle) !== -1;
   });
 }
-function itemTitle(item) { return String(item && (item.title || item.name) || "Untitled"); }
+
+function itemTitle(item) {
+  return String(item && (item.title || item.name) || "Untitled");
+}
+
 function itemDetail(item) {
   if (!item) return "";
   var artist = item.artist;
-  if (Array.isArray(item.artists)) artist = item.artists.map(function(a) { return typeof a === "string" ? a : a.name || ""; }).join(", ");
-  return String(artist || item.description || "");
+  if (Array.isArray(item.artists) && item.artists.length > 0)
+    artist = item.artists.map(function(a) { return typeof a === "string" ? a : a.name || ""; }).filter(Boolean).join(", ");
+  if (!artist && item.by) artist = item.by;
+  var album = item.album ? String(item.album) : "";
+  if (artist && album && item.kind !== "album") return String(artist) + " · " + album;
+  return String(artist || album || item.description || "");
 }
+
 function duration(value) {
   var seconds = Math.max(0, Math.floor(Number(value) || 0));
   return Math.floor(seconds / 60) + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
 }
-function safeArt(value) {
-  var url = String(value || "");
-  return /^https:\/\/(?:i\.scdn\.co|(?:[a-z0-9-]+\.)+mzstatic\.com|i\.ytimg\.com)\/[^\x00-\x20]*$/i.test(url) ? url : "";
+
+function safeArt(value, sonoraCacheDir) {
+  var url = String(value || "").trim();
+  if (!url || /[\x00-\x20]/.test(url)) return "";
+  if (/^https:\/\/[^\x00-\x20]+$/i.test(url)) return url;
+  if (sonoraCacheDir && url.indexOf("file://") === 0) {
+    var prefix = "file://" + String(sonoraCacheDir).replace(/\/+$/, "") + "/";
+    if (url.indexOf(prefix) === 0 && url.indexOf("..") === -1) return url;
+  }
+  return "";
 }
-if (typeof module !== "undefined") module.exports = {findPlayer:findPlayer, compatiblePlayer:compatiblePlayer, boundPlayer:boundPlayer, validBindings:validBindings, filtered:filtered, itemTitle:itemTitle, itemDetail:itemDetail, duration:duration, safeArt:safeArt};
+
+if (typeof module !== "undefined") {
+  module.exports = {
+    PROVIDERS: PROVIDERS,
+    EXACT_BUS: EXACT_BUS,
+    findPlayer: findPlayer,
+    compatiblePlayer: compatiblePlayer,
+    providerForBus: providerForBus,
+    boundPlayer: boundPlayer,
+    autoBoundPlayer: autoBoundPlayer,
+    validBindings: validBindings,
+    validProvider: validProvider,
+    filtered: filtered,
+    itemTitle: itemTitle,
+    itemDetail: itemDetail,
+    duration: duration,
+    safeArt: safeArt
+  };
+}

@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "id": "daemon0.music",
   "name": "DAEMON Music",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "Daemon0",
-  "description": "Explicitly bound MPRIS playback with capability-aware Spotify library and queue integration",
+  "description": "Native Omarchy music deck for Spotify (Spicetify) and Sonora (IPC) with MPRIS binding",
   "kinds": [
     "panel",
     "bar-widget"
@@ -15,10 +15,9 @@
   },
   "barWidget": {
     "displayName": "DAEMON Music",
-    "description": "Music library, queue and targeted playback",
+    "description": "Spotify & Sonora music library, search, lyrics, queue and playback",
     "category": "Audio",
     "allowMultiple": false,
     "defaultSection": "right"
-  },
-  "license": "MIT"
+  }
 }

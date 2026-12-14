@@ -1,7 +1,7 @@
 # Showcase provenance
 
-Actual Music QML, fresh-install/setup state; no Spotify pairing or user library accessed.
+Actual DAEMON Music v0.3.0 QML panels (`Spotify` and `Sonora` views) in their clean uninstalled/idle state; no private library or account data accessed.
 
-Captured directly with grim region 338,52 860x760 (logical coordinates); no full-desktop screenshot was created. A temporary owned neutral matte prevented underlying private window text from showing through the panel. The matte is fixture-only and does not modify the system theme or production panel. All captured pixels lie inside the reported plugin card.
+Captured directly with `grim` region `328,32 880x790` (logical coordinates on an empty Hyprland workspace); no full-desktop screenshot was created. All captured pixels lie inside the plugin card.
 
-PNG dimensions: 1075x950. Showcase SVG embeds that PNG with native vector typography; no invented telemetry, library content or performance results.
+PNG dimensions: `1100x987` (`assets/panel.png` and `assets/panel-sonora.png`). `assets/showcase.svg` embeds both PNGs with native vector typography; no invented telemetry or library content.

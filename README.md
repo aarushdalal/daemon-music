@@ -2,78 +2,85 @@
 
 ![DAEMON Music showcase](assets/showcase.svg)
 
-[Full-size panel](assets/panel.png) · [Capture provenance](assets/PROVENANCE.md)
+[Spotify panel](assets/panel.png) · [Sonora panel](assets/panel-sonora.png) · [Capture provenance](assets/PROVENANCE.md)
 
-A keyboard-first native Omarchy music panel, with explicit player binding and a local **Spicetify relay** for Spotify playlists and queue.
+A keyboard-first native Omarchy music deck for **Spotify** (via Spicetify local relay) and **Sonora** (via native Sonora CLI/IPC), with auto-bound exact MPRIS playback controls and quick bar actions.
 
-**Release:** v0.2.0 · normal release for the capability set below. The artwork shows the real panel's fresh-install/setup state, not a connected private library.
+**Release:** `v0.3.0` · Spotify (Spicetify) + Sonora integration. Apple Music and YouTube Music browser guessing have been removed.
 
 ## Supported capabilities
 
-| Provider | Playback | Library / queue |
+| Provider | Playback & MPRIS | Library, Search, Lyrics & Queue |
 |---|---|---|
-| Spotify desktop | Explicit MPRIS session; provider-exposed playback/seek/volume | Playlists, first200playlist tracks, upcoming queue, play URI and add-to-queue through Spicetify where available |
-| Apple Music in a browser | Browser MPRIS session, when exposed and identified | Not implemented |
-| YouTube Music in a browser | Browser MPRIS session, when exposed and identified | Not implemented |
+| **Spotify desktop** | Auto-bound `org.mpris.MediaPlayer2.spotify`; play/pause/next/prev/seek/volume/shuffle/repeat + Launch button | Playlists, playlist tracks (up to 200 items), upcoming queue, play URI and add-to-queue via `spicetify/daemon-music.js` |
+| **Sonora** | Auto-bound `org.mpris.MediaPlayer2.sonora`; play/pause/next/prev/seek/volume/shuffle/repeat + Launch button | Queue (`previous`/`current`/`upcoming`), catalog & `--local` search (`Play`, `Next`, `Queue`), synced/plain lyrics, provider switching, favorite & mute toggles |
 
-Transport controls follow actual MPRIS capabilities. The panel does not silently choose the first player. Bind a session explicitly; service switching attempts to pause the previous selection rather than killing applications. Repeat/shuffle/output-device and complete provider catalog/search support are not promised. Search filters the loaded items; it is not a universal online catalog search. Large playlists are capped at200items in this release.
+Transport controls follow actual MPRIS capabilities. Exact players (`org.mpris.MediaPlayer2.spotify` and `org.mpris.MediaPlayer2.sonora`) auto-bind automatically when detected, and can also be inspected or unbound in the **Sessions** drawer. Switching providers cleanly pauses the active player before handing over.
+
+## Bar Widget Quick Actions
+
+- **Left-click**: Toggle DAEMON Music panel (`Super+M`)
+- **Right-click**: Play / Pause the active Spotify or Sonora session
+- **Middle-click**: Skip to Next track
+- **Live indicator**: Highlights when playing and shows current track & artist in the tooltip
 
 ## Install and open
 
-Requires Python3 and native Quickshell MPRIS support, plus a desktop player or browser exposing an identifiable MPRIS session. Spotify library/queue additionally require an authenticated Spotify desktop client with compatible Spicetify APIs. No Spotify OAuth access token is exported to the shell.
+Requires Python 3, native Quickshell MPRIS support, and Spotify (with Spicetify for library/queue) and/or Sonora (`sonora` on `PATH` or `~/.local/bin/sonora`). No Spotify OAuth access token is exported to the shell.
 
 ```sh
 omarchy plugin add https://github.com/aarushdalal/daemon-music --enable
-omarchy-shell shell toggle daemon0.music
+omarchy-restart-shell
+omarchy-shell shell toggle daemon0.music "{}"
 ```
 
-Add the DAEMON Music widget through native bar settings if desired. It ships a custom SVG icon. Suggested optional Lua binding, after checking existing bindings:
+Suggested optional Hyprland binding (`~/.config/hypr/bindings.lua`):
 
 ```lua
-o.bind("SUPER + M", "DAEMON Music", "omarchy-shell shell toggle daemon0.music")
+o.bind("SUPER + M", "DAEMON Music", "omarchy-shell shell toggle daemon0.music '{}'")
 ```
-
-Choose provider, open **Bind session**, and select the actual player. Browser service identity can be ambiguous: no authenticated Apple/YouTube playlist support is claimed.
 
 ## Connect Spotify / Spicetify
 
-1. Configure Spotify and Spicetify normally, using their supported installation instructions. Inspect this repository first.
-2. In the cloned/installed plugin folder, run `python3 tools/pair_spotify.py`. It prepares the public extension and a private local bootstrap, preserving existing files in a private pairing backup. It does not restart Spotify or run upstream installers.
-3. Append both extensions, preserving your existing theme/extension list:
+1. Install and configure Spicetify for your Spotify client.
+2. From the plugin directory, prepare the public extension and private local pairing bootstrap (or pass `--apply` to register and apply via Spicetify automatically without restarting Spotify):
 
    ```sh
+   python3 tools/pair_spotify.py --apply
+   ```
+
+   Or manually:
+
+   ```sh
+   python3 tools/pair_spotify.py
    spicetify config extensions daemon-music-session.js daemon-music.js
    spicetify apply --no-restart
    ```
 
-4. Ensure the generated `daemon-music-session.js` inside Spotify's generated extensions directory is readable only by your user (`0600`); identify that directory from your own Spicetify/Spotify configuration. Do not weaken permissions or use sudo to force an unsupported installation. Gracefully restart Spotify yourself when ready.
-5. Open DAEMON Music, bind Spotify, and Refresh Playlists or Queue. The loopback relay starts only while the panel is open.
+3. Ensure `daemon-music-session.js` inside Spotify's generated `xpui/extensions/` directory remains `0600` (user-only readable), then restart Spotify when ready.
+4. Open DAEMON Music and switch to **Spotify** — Playlists and Queue load automatically once Spotify connects to `127.0.0.1:8975`.
 
-[Official extension instructions](https://spicetify.app/docs/customization/extensions) document extension appending and applying. This release is a manual extension integration; no official Marketplace catalog acceptance is claimed. Local installed-entry metadata is best-effort and may change with Marketplace versions.
+The local random pairing key lives in `~/.local/state/daemon-music/pairing.key` (`0600` inside a `0700` directory). **Exclude `pairing.key`, `daemon-music-session.js`, and pairing backups from Git and public backups.**
 
-The local random pairing key lives in `~/.local/state/daemon-music/pairing.key` (private directory/file), and a private bootstrap is stored in your Spicetify extensions. **Exclude both, generated bootstrap copies, and pairing backups from Git, shared backups and uploads.** Never paste their contents into issues. The HTTP relay binds127.0.0.1:8975, authenticates requests and checks Spotify's origin; commands enter only through the parent QML process's stdio. Do not forward this port.
+## Connect Sonora
 
-## Keyboard
+1. Install **Sonora** (`sonora` CLI in `PATH` or `~/.local/bin/sonora`).
+2. Switch to the **Sonora** tab in DAEMON Music (`Ctrl+2`).
+3. If Sonora is not running, click **Launch Sonora** directly in the panel.
+4. Browse **Queue** (`Ctrl+Q`), **Search** (`Ctrl+S`, supports catalog & `--local`), **Lyrics** (`Ctrl+L`), and **Providers** (`Ctrl+P`).
 
-Ctrl+1/2/3 provider · Ctrl+Q queue · Ctrl+L playlists · Ctrl+F filter · Enter open/play · Q add selected track to queue · Esc close. Unsupported operations show an unavailable/error state.
+## Keyboard Shortcuts
 
-## Tests, troubleshooting and removal
+- **Global**: `Ctrl+1` Spotify · `Ctrl+2` Sonora · `Ctrl+R` Refresh · `Ctrl+F` Filter / Search · `Esc` Close (or back from playlist tracks)
+- **Spotify**: `Ctrl+L` Playlists · `Ctrl+Q` Queue · `Enter` Open / Play · `Q` Add to queue · `Backspace` Back to playlists
+- **Sonora**: `Ctrl+Q` Queue · `Ctrl+S` Search · `Ctrl+L` Lyrics · `Ctrl+P` Providers · `Enter` Play · `N` Play Next · `Q` Add to queue
+
+## Tests
 
 ```sh
 python3 -m unittest discover -s tests -p 'test_*.py'
 node tests/test_extension.cjs
+node tests/test_provider_model.cjs
 ```
 
-12Python boundary/pairing tests and JavaScript dispatch/normalization checks pass. Authenticated Spotify library/queue were tested on the development host; this does not guarantee compatibility with future Spotify/Spicetify internals. Wrapper calls are capability checked. No browser DRM, sandbox or authentication modifications are performed.
-
-- Not connected: confirm the panel is open, both extensions loaded in order, identical local pairing key, private permissions, and free loopback port. Spotify updates may require reapplying Spicetify normally.
-- Empty list: Refresh, check capability/error state, and remember200item limits. Queue is the upcoming queue exposed by Spicetify.
-- Player disappeared: re-open and explicitly rebind; the panel does not substitute an unrelated session.
-- Disable the plugin through native plugin management. Remove both extension registrations with the Spicetify filename-minus syntax and reapply when ready; restore your private pairing backup if needed. Never remove unrelated extensions, themes or Spotify data.
-
 Settings: `~/.config/omarchy/daemon-music.json`. [Security](SECURITY.md) · [Attribution](THIRD_PARTY.md) · [Changelog](CHANGELOG.md)
-## Compatibility and installation safety
-
-Requires the native Omarchy **Quattro/Quickshell plugin API** providing `qs.Ui`, `qs.Commons`, panel/service injection and native plugin management. Quickshell alone or older Omarchy releases are not sufficient. Tested on one Arch Linux/Hyprland/Omarchy installation; other versions are unverified. Keep the existing theme synchronization system: these panels consume native theme tokens.
-
-Install/update only while the session is unlocked. Native plugin graph reloads can unload lock surfaces on the tested shell; these repos do not fix that host bug. Back up existing plugin/settings files, inspect the diff, and validate before enabling. No graphical-session restart, package installation or privileged setup is performed by this repository.

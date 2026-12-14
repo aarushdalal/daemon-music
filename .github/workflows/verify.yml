@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python3 -m unittest discover -s tests -p 'test_*.py' && node tests/test_extension.cjs
+      - run: python3 -m unittest discover -s tests -p 'test_*.py' && node tests/test_extension.cjs && node tests/test_provider_model.cjs
